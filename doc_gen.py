@@ -206,7 +206,8 @@ def extract_pkg_docs_to_docs(package):
     ver = os.path.join('external', package, 'version.txt')
     if os.path.exists(ver):
         with open(ver, 'r', encoding='utf-8') as f:
-            version = f.read().strip()
+            # the version is on line 1; line 2 (if any) is the package name for pim
+            version = f.readline().strip()
     else:
         version = 'unknown'
     if not os.path.exists(indexFile):

@@ -1,0 +1,52 @@
+name: Update submodules
+
+# Moves each package submodule in external/ to the latest commit on its default branch and pushes the
+# result, which triggers a Read the Docs build (via its webhook on pushes to this repository).
+# Runs weekly, on demand from the Actions tab, and when a package sends a 'package-updated' repository_dispatch.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays, 06:00 UTC
+  workflow_dispatch:
+  repository_dispatch:
+    types: [package-updated]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-submodules
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Configure Git author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Update submodules
+        run: |
+          FAILED=0
+          python update_submodules.py || FAILED=1
+          if git diff --cached --quiet; then
+            echo "Submodules are already up to date."
+          else
+            {
+              echo "Update submodules"
+              echo
+              git diff --cached --submodule=log | head -n 60
+            } > commit-message.txt
+            git commit -F commit-message.txt
+            git push
+          fi
+          rm -f commit-message.txt
+          # still report any submodule that could not be updated
+          exit $FAILED
